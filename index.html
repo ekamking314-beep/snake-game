@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Snake Game</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#0a0a0f; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; font-family:'Courier New',monospace; color:#fff; overflow:hidden; }
+h1 { font-size:32px; letter-spacing:8px; color:#0ff; text-shadow:0 0 20px #0ff,0 0 40px #0ff; margin-bottom:10px; animation:pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+#scoreboard { display:flex; gap:40px; margin-bottom:14px; font-size:14px; letter-spacing:2px; color:rgba(255,255,255,0.6); }
+#scoreboard span { color:#0ff; font-size:22px; font-weight:bold; }
+.canvas-wrap { position:relative; border-radius:12px; overflow:hidden; box-shadow:0 0 40px rgba(0,255,255,0.2),0 0 0 2px rgba(0,255,255,0.15); }
+canvas { display:block; background:#0d0d1a; }
+#overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(10,10,20,0.88); backdrop-filter:blur(4px); }
+#overlay h2 { font-size:36px; letter-spacing:4px; color:#0ff; text-shadow:0 0 20px #0ff; margin-bottom:10px; }
+#overlay p { color:rgba(255,255,255,0.5); font-size:13px; letter-spacing:2px; margin-bottom:24px; }
+.play-btn { padding:14px 40px; background:transparent; border:2px solid #0ff; color:#0ff; font-family:inherit; font-size:16px; letter-spacing:3px; cursor:pointer; border-radius:6px; transition:all 0.2s; }
+.controls { margin-top:14px; font-size:11px; color:rgba(255,255,255,0.3); }
+</style>
+</head>
+<body>
+<h1>Snake</h1>
+<div id="scoreboard">SCORE <span id="score">0</span> &nbsp; BEST <span id="best">0</span></div>
+<div class="canvas-wrap">
+<canvas id="c" width="480" height="480"></canvas>
+<div id="overlay"><h2>SNAKE</h2><p>NEON EDITION</p><div id="final-score"></div><button class="play-btn" id="startBtn">PLAY</button></div>
+</div>
+<div class="controls">ARROW KEYS or WASD to move | SPACE to pause</div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const GRID=20,SIZE=canvas.width/GRID;
+let snake,dir,nextDir,food,particles,score,best=0,gameLoop,running=false,paused=false;
+function init(){snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];dir={x:1,y:0};nextDir={x:1,y:0};particles=[];score=0;document.getElementById('score').textContent=0;placeFood();}
+function placeFood(){let p;do{p={x:Math.floor(Math.random()*GRID),y:Math.floor(Math.random()*GRID)}}while(snake.some(s=>s.x===p.x&&s.y===p.y));food=p;}
+function spawnParticles(x,y){for(let i=0;i<16;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*3;particles.push({x:x*SIZE+SIZE/2,y:y*SIZE+SIZE/2,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color:['#0ff','#0f0','#f0f','#ff0'][Math.floor(Math.random()*4)],size:2+Math.random()*3});}}
+function update(){dir=nextDir;const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(head.x<0||head.x>=GRID||head.y<0||head.y>=GRID||snake.some(s=>s.x===head.x&&s.y===head.y)){endGame();return;}snake.unshift(head);if(head.x===food.x&&head.y===food.y){score+=10;if(score>best)best=score;document.getElementById('score').textContent=score;document.getElementById('best').textContent=best;spawnParticles(food.x,food.y);placeFood();}else{snake.pop();}particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.08;p.life-=0.04;});particles=particles.filter(p=>p.life>0);}
+function draw(){ctx.fillStyle='#0d0d1a';ctx.fillRect(0,0,480,480);ctx.strokeStyle='rgba(0,255,255,0.03)';ctx.lineWidth=0.5;for(let i=0;i<=GRID;i++){ctx.beginPath();ctx.moveTo(i*SIZE,0);ctx.lineTo(i*SIZE,480);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*SIZE);ctx.lineTo(480,i*SIZE);ctx.stroke();}const px=food.x*SIZE+SIZE/2,py=food.y*SIZE+SIZE/2,fr=SIZE/2-3+Math.sin(Date.now()/400)*2;ctx.shadowBlur=25;ctx.shadowColor='#f0f';const fg=ctx.createRadialGradient(px,py,1,px,py,fr);fg.addColorStop(0,'#fff');fg.addColorStop(0.4,'#f0f');fg.addColorStop(1,'#800080');ctx.fillStyle=fg;ctx.beginPath();ctx.arc(px,py,fr,0,Math.PI*2);ctx.fill();snake.forEach((seg,i)=>{const t=1-i/snake.length;ctx.shadowBlur=i===0?20:6;ctx.shadowColor='#0ff';const g=ctx.createLinearGradient(seg.x*SIZE,seg.y*SIZE,seg.x*SIZE+SIZE,seg.y*SIZE+SIZE);if(i===0){g.addColorStop(0,'#00ffff');g.addColorStop(1,'#0088ff');}else{g.addColorStop(0,`rgba(0,${Math.floor(180*t+50)},${Math.floor(200*t)},${0.6+0.4*t})`);g.addColorStop(1,`rgba(0,${Math.floor(100*t)},${Math.floor(255*t)},${0.5+0.5*t})`);}ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(seg.x*SIZE+2,seg.y*SIZE+2,SIZE-4,SIZE-4,3);ctx.fill();});ctx.shadowBlur=0;particles.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;}
+function startGame(){document.getElementById('overlay').style.display='none';init();if(gameLoop)clearInterval(gameLoop);gameLoop=setInterval(()=>{if(!paused)update();draw();},120);running=true;paused=false;}
+function endGame(){clearInterval(gameLoop);running=false;document.getElementById('overlay').style.display='flex';document.querySelector('#overlay h2').textContent='GAME OVER';document.getElementById('final-score').textContent='SCORE: '+score;document.getElementById('startBtn').textContent='PLAY AGAIN';}
+document.getElementById('startBtn').addEventListener('click',startGame);
+document.addEventListener('keydown',e=>{const map={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},w:{x:0,y:-1},s:{x:0,y:1},a:{x:-1,y:0},d:{x:1,y:0}};if(e.key===' '){e.preventDefault();if(running)paused=!paused;return;}if(!running||paused)return;const nd=map[e.key];if(nd&&!(nd.x===-dir.x&&nd.y===-dir.y)){e.preventDefault();nextDir=nd;}});
+</script></body></html>
